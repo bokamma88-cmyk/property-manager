@@ -1,0 +1,160 @@
+<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>Property Manager</title>
+<style nonce="ghstatic">
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,"Segoe UI",Tahoma,sans-serif;background:#f6f8fb;color:#0f172a}
+header{background:#0b2545;color:#fff;padding:16px 18px;display:flex;align-items:center;justify-content:space-between;gap:10px}
+header h1{margin:0;font-size:18px}
+header .code{font-size:12px;opacity:.85}
+.wrap{max-width:900px;margin:16px auto;padding:0 14px}
+.card{background:#fff;border-radius:14px;padding:16px;box-shadow:0 6px 20px #0b254514;margin-bottom:14px}
+label{display:block;font-size:13px;font-weight:700;margin-bottom:10px}
+input,textarea,select{width:100%;margin-top:5px;padding:11px;border:1px solid #d5dbe5;border-radius:10px;font:inherit;background:#fbfcfe}
+button{padding:11px 14px;border:0;border-radius:10px;background:#0b2545;color:#fff;font:inherit;font-weight:800;cursor:pointer}
+button.sm{padding:7px 10px;font-size:12px;border-radius:8px}
+button.ghost{background:#e8edf5;color:#0b2545}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.item{border:1px solid #e6ebf2;border-radius:12px;padding:12px;margin-bottom:10px;background:#fff}
+.item h3{margin:0 0 6px;font-size:15px;color:#0b2545}
+.item p{margin:3px 0;font-size:13px;color:#475569;white-space:pre-wrap}
+.msg{font-size:13px;margin-top:8px;min-height:18px}
+.empty{color:#94a3b8;text-align:center;padding:16px;font-size:13px}
+.badge{display:inline-block;font-size:11px;background:#eef3fa;color:#33507a;padding:3px 8px;border-radius:20px;margin-top:8px}
+</style><style nonce="ghstatic">
+.ny-bg{position:fixed;inset:0;z-index:-1;pointer-events:none;background:
+radial-gradient(900px 500px at 50% -10%, #3a2c07 0%, transparent 60%),
+radial-gradient(700px 400px at 10% 110%, #241a04 0%, transparent 55%),
+linear-gradient(160deg,#05070d 0%,#0a0d16 60%,#05070d 100%)}
+.ny-bg:before{content:"";position:absolute;inset:0;opacity:.55;background-image:
+radial-gradient(1.6px 1.6px at 20% 30%, #ffd76a 50%, transparent 51%),
+radial-gradient(1.4px 1.4px at 70% 20%, #ffe9a8 50%, transparent 51%),
+radial-gradient(1.8px 1.8px at 40% 70%, #ffd76a 50%, transparent 51%),
+radial-gradient(1.3px 1.3px at 85% 60%, #fff3c4 50%, transparent 51%),
+radial-gradient(1.5px 1.5px at 12% 80%, #ffd76a 50%, transparent 51%),
+radial-gradient(1.2px 1.2px at 60% 45%, #ffe9a8 50%, transparent 51%);
+background-size:340px 340px,420px 420px,300px 300px,380px 380px,460px 460px,320px 320px;
+animation:nytwinkle 6s ease-in-out infinite alternate}
+@keyframes nytwinkle{from{opacity:.28}to{opacity:.7}}
+.ny-badge{position:fixed;top:0;left:0;right:0;z-index:6;text-align:center;font:600 12px/1.6 system-ui,Tahoma,sans-serif;
+color:#0b0d12;background:linear-gradient(90deg,#ffd76a,#fff3c4,#ffd76a);padding:4px 8px;letter-spacing:.2px}
+body.ny{padding-top:0}
+@media (prefers-reduced-motion: reduce){.ny-bg:before{animation:none;opacity:.45}}
+.devfoot{position:relative;z-index:5;text-align:center;padding:18px 12px 26px;font:600 14px/1.6 system-ui,"Segoe UI",Tahoma,sans-serif;color:#93a4c4;letter-spacing:.4px;opacity:.9}
+.devfoot b{color:#ffd76a;font-weight:800}
+</style></head><body>
+<div class="ny-bg" aria-hidden="true"></div>
+<header><h1>Property Manager</h1><span class="code" id="hint"></span></header>
+<div class="wrap">
+  <div class="card" id="formCard">
+    <div class="row" style="justify-content:space-between;margin-bottom:8px">
+      <strong style="font-size:14px">إضافة جديد</strong>
+      <button class="sm ghost" id="toggle">إخفاء الفورم</button>
+    </div>
+    <form id="f"><div id="fields"></div><div class="row" style="margin-top:6px">
+      <button type="submit">حفظ</button><span class="msg" id="m"></span>
+    </div></form>
+  </div>
+  <div class="card">
+    <div class="row" style="justify-content:space-between;margin-bottom:10px">
+      <strong style="font-size:14px">السجلات (<span id="count">0</span>)</strong>
+      <input id="q" placeholder="بحث…" style="max-width:220px;margin:0">
+    </div>
+    <div id="list"><div class="empty">مفيش سجلات لسه.</div></div>
+  </div>
+</div>
+<script nonce="ghstatic">
+(function(){
+"use strict";
+var APP="d534735135", META=null, ITEMS=[], CODE=localStorage.getItem("code_"+APP)||"";
+var $=function(i){return document.getElementById(i);};
+function msg(t,ok){var m=$("m");m.textContent=t||"";m.style.color=ok?"#16a34a":"#dc2626";}
+async function api(p,opt){opt=opt||{};opt.headers=opt.headers||{};
+  if(CODE)opt.headers["x-app-code"]=CODE;
+  if(opt.body){opt.headers["content-type"]="application/json";opt.body=JSON.stringify(opt.body);}
+  var r=await fetch(p,opt);var d=null;try{d=await r.json();}catch(_){d={};}
+  return {status:r.status,d:d};
+}
+function buildForm(){
+  var box=$("fields");box.textContent="";
+  (META.fields||[]).forEach(function(f){
+    var l=document.createElement("label");l.textContent=f.label+(f.required?" *":"");
+    var el=document.createElement(f.type==="textarea"?"textarea":"input");
+    if(f.type!=="textarea")el.type=f.type==="number"?"number":"text";
+    if(f.type==="textarea")el.rows=2;
+    el.id="fld_"+f.key;el.name=f.key;
+    l.appendChild(el);box.appendChild(l);
+  });
+}
+function render(){
+  var q=($("q").value||"").trim().toLowerCase();
+  var list=$("list");list.textContent="";
+  var shown=ITEMS.filter(function(it){return !q||JSON.stringify(it).toLowerCase().indexOf(q)>=0;});
+  $("count").textContent=String(ITEMS.length);
+  if(!shown.length){var e=document.createElement("div");e.className="empty";e.textContent=ITEMS.length?"مفيش نتايج للبحث.":"مفيش سجلات لسه.";list.appendChild(e);return;}
+  shown.forEach(function(it){
+    var d=document.createElement("div");d.className="item";
+    var first=(META.fields&&META.fields[0]&&it.data[META.fields[0].key])||"سجل";
+    var h=document.createElement("h3");h.textContent=String(first);d.appendChild(h);
+    (META.fields||[]).slice(1).forEach(function(f){
+      var v=it.data[f.key];if(v===""||v==null)return;
+      var p=document.createElement("p");var b=document.createElement("strong");b.textContent=f.label+": ";p.appendChild(b);p.appendChild(document.createTextNode(String(v)));d.appendChild(p);
+    });
+    var meta=document.createElement("p");meta.className="badge";meta.textContent=new Date(it.ts).toLocaleString("ar-EG");
+    var acts=document.createElement("div");acts.className="row";acts.style.marginTop="8px";
+    var del=document.createElement("button");del.className="sm ghost";del.textContent="حذف";
+    del.addEventListener("click",async function(){
+      if(!confirm("تحذف السجل ده؟"))return;
+      var r=await api("/api/app/"+APP+"/records/delete",{method:"POST",body:{id:it.id}});
+      if(r.d.ok){await load();}else if(r.status===403){askCode();}else{alert("مش قادر أحذف");}
+    });
+    acts.appendChild(del);d.appendChild(meta);d.appendChild(acts);list.appendChild(d);
+  });
+}
+function askCode(){
+  var box=document.getElementById("gate");
+  if(box){box.style.display="block";return;}
+  var g=document.createElement("div");g.className="card";g.id="gate";
+  var t=document.createElement("strong");t.textContent="التطبيق محمي بكود — اكتب الكود عشان تعدل";
+  t.style.display="block";t.style.marginBottom="8px";
+  var i=document.createElement("input");i.id="gateCode";i.placeholder="كود التعديل";i.style.marginTop="0";
+  var b=document.createElement("button");b.textContent="دخول";b.style.marginTop="8px";
+  b.addEventListener("click",function(){
+    var v=(document.getElementById("gateCode").value||"").trim();
+    if(!v)return;
+    CODE=v;localStorage.setItem("code_"+APP,CODE);g.style.display="none";load();
+  });
+  g.appendChild(t);g.appendChild(i);g.appendChild(b);
+  document.querySelector(".wrap").insertBefore(g,document.querySelector(".wrap").firstChild);
+}
+async function load(){
+  var r=await api("/api/app/"+APP+"/records",{method:"GET"});
+  if(r.status===403){$("hint").textContent="محمي بكود";askCode();return;}
+  if(!r.d.ok){$("list").textContent="مش قادر أجيب البيانات.";return;}
+  ITEMS=r.d.items||[];render();
+}
+async function boot(){
+  var r=await api("/api/app/"+APP+"/meta",{method:"GET"});
+  if(!r.d.ok){document.body.innerHTML="<h2 style='padding:24px'>التطبيق مش موجود</h2>";return;}
+  META=r.d;buildForm();$("hint").textContent=r.d.hasCode?"محمي بكود":"";
+  if(r.d.hasCode&&!CODE){askCode();}
+  await load();
+}
+$("f").addEventListener("submit",async function(e){
+  e.preventDefault();
+  var o={};(META.fields||[]).forEach(function(f){var el=$("fld_"+f.key);o[f.key]=el?el.value.trim():"";});
+  var first=(META.fields&&META.fields[0])?o[META.fields[0].key]:"";
+  if(!String(first||"").trim()){msg("املأ "+((META.fields[0]||{}).label||"الحقل الأول"),false);return;}
+  msg("بنحفظ…",true);
+  var r=await api("/api/app/"+APP+"/records",{method:"POST",body:{data:o}});
+  if(r.d.ok){msg("اتحفظ ✅",true);e.target.reset();await load();}
+  else if(r.status===403){askCode();msg("اكتب الكود الأول",false);}
+  else msg(r.d.error||"مش قادر أحفظ",false);
+});
+$("toggle").addEventListener("click",function(){
+  var c=$("formCard");var f=$("f");f.style.display=f.style.display==="none"?"block":"none";
+  this.textContent=f.style.display==="none"?"إظهار الفورم":"إخفاء الفورم";
+});
+$("q").addEventListener("input",render);
+boot();
+})();
+</script><div class="devfoot">المطور: <bdi dir="ltr"><b>@Beshoy48</b></bdi></div></body></html>
